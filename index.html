@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>현대 아반떼 MD · 1.6L Gamma GDI (G4FD) 78개 전 부품·센서 포토리얼 360° 3D 시뮬레이션</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: rgba(15, 23, 42, 0.89);
+    --border: rgba(148, 163, 184, 0.24);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    user-select: none;
+  }
+  #canvas-wrap { position: fixed; inset: 0; z-index: 1; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #photo-overlay {
+    position: fixed; inset: 0; z-index: 5; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.12s;
+  }
+  #photo-overlay img {
+    max-width: 72vw; max-height: 82vh;
+    border-radius: 12px; box-shadow: 0 0 0 2px rgba(56,189,248,0.6), 0 18px 48px rgba(0,0,0,0.65);
+  }
+
+  .topbar {
+    position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    pointer-events: none;
+  }
+  .brand {
+    pointer-events: auto;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 9px 15px; display: flex; align-items: center; gap: 11px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+  }
+  .brand-badge {
+    background: linear-gradient(135deg, #2563eb, #10b981);
+    color: #fff; font-weight: 800; font-size: 11px;
+    padding: 4px 8px; border-radius: 6px; letter-spacing: 0.4px;
+  }
+  .brand h1 { font-size: 14.5px; font-weight: 800; letter-spacing: -0.2px; }
+  .brand p { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  .cam-bar {
+    pointer-events: auto;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 5px; display: flex; gap: 4px; flex-wrap: wrap;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+  }
+  .btn {
+    background: rgba(30, 41, 59, 0.86); color: #e2e8f0;
+    border: 1px solid rgba(148,163,184,0.22); border-radius: 7px;
+    padding: 5px 9px; font-size: 11.2px; font-weight: 700;
+    cursor: pointer; transition: all 0.14s ease; font-family: inherit;
+  }
+  .btn:hover { background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; color: #fff; }
+  .btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+  .btn.pink.active { background: #db2777; border-color: #f472b6; }
+  .btn.sensor-btn { background: rgba(16, 185, 129, 0.16); border-color: #10b981; color: #6ee7b7; }
+  .btn.sensor-btn.active, .btn.sensor-btn:hover { background: #059669; border-color: #34d399; color: #fff; }
+  .btn.export { background: rgba(245, 158, 11, 0.16); border-color: #f59e0b; color: #fde68a; }
+  .btn.export:hover { background: #d97706; color: #fff; }
+
+  .sidebar {
+    position: fixed; top: 76px; left: 12px; bottom: 12px; width: 294px; z-index: 20;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 14px;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.5);
+  }
+  .sb-head { padding: 10px 10px 8px; border-bottom: 1px solid var(--border); }
+  .sb-search {
+    width: 100%; background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148,163,184,0.28); border-radius: 8px;
+    padding: 6px 10px; color: #fff; font-size: 12px; font-family: inherit; outline: none;
+  }
+  .sb-search:focus { border-color: #38bdf8; }
+  .cat-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; }
+  .chip {
+    font-size: 10.2px; font-weight: 700; padding: 3px 7px; border-radius: 99px;
+    background: rgba(255,255,255,0.06); color: #cbd5e1;
+    border: 1px solid transparent; cursor: pointer;
+  }
+  .chip.active { background: rgba(56,189,248,0.22); border-color: #38bdf8; color: #fff; }
+  .chip.sensor-chip.active { background: rgba(16,185,129,0.28); border-color: #10b981; color: #a7f3d0; }
+  .chip.valve-chip.active { background: rgba(244,63,94,0.28); border-color: #f43f5e; color: #fecdd3; }
+  .parts-list { flex: 1; overflow-y: auto; padding: 5px; }
+  .parts-list::-webkit-scrollbar { width: 5px; }
+  .parts-list::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 99px; }
+  .part-row {
+    display: flex; align-items: center; gap: 7px;
+    padding: 5.5px 7px; border-radius: 8px; cursor: pointer;
+    border: 1px solid transparent; margin-bottom: 2px; transition: background 0.12s;
+  }
+  .part-row:hover { background: rgba(255,255,255,0.07); }
+  .part-row.selected { background: rgba(37, 99, 235, 0.28); border-color: #60a5fa; }
+  .p-num {
+    min-width: 24px; height: 21px; border-radius: 6px;
+    font-size: 10.8px; font-weight: 800; color: #fff;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .p-num.hidden-p { background: #0f172a !important; border: 1.8px dashed; }
+  .p-info { min-width: 0; flex: 1; }
+  .p-ko { font-size: 11.6px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-en { font-size: 9.6px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-tag {
+    font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 99px; flex-shrink: 0;
+  }
+  .mini-tag.s { background: rgba(16,185,129,0.22); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.5); }
+  .mini-tag.v { background: rgba(244,63,94,0.22); color: #fda4af; border: 1px solid rgba(244,63,94,0.5); }
+
+  .right-col {
+    position: fixed; top: 76px; right: 12px; width: 312px; z-index: 20;
+    display: flex; flex-direction: column; gap: 9px;
+    max-height: calc(100vh - 88px); overflow-y: auto; pointer-events: none;
+  }
+  .card {
+    pointer-events: auto;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 11px 13px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  .card h2 {
+    font-size: 11px; font-weight: 800; color: var(--accent);
+    text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 7px; }
+  .light-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin-bottom: 6px; }
+  .slider-row { margin-top: 7px; }
+  .slider-lbl { display: flex; justify-content: space-between; font-size: 11.2px; font-weight: 700; margin-bottom: 3px; }
+  .slider-lbl span:last-child { color: #38bdf8; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+  .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin-top: 8px; }
+  .toggles label { font-size: 11px; font-weight: 600; color: #cbd5e1; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
+  .insp-title { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .insp-ko { font-size: 14px; font-weight: 800; }
+  .insp-en { font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+  .insp-meta { display: grid; grid-template-columns: 68px 1fr; gap: 3px 8px; font-size: 11.2px; margin-bottom: 7px; }
+  .insp-meta .k { color: var(--muted); font-weight: 700; }
+  .insp-meta .v { color: #f8fafc; font-weight: 600; }
+  .insp-desc {
+    font-size: 11.5px; line-height: 1.48; color: #cbd5e1;
+    background: rgba(15,23,42,0.72); border-radius: 8px; padding: 7px 9px;
+    border-left: 3px solid #38bdf8;
+  }
+
+  #pins-layer { position: fixed; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; }
+  .pin3d {
+    position: absolute; transform: translate(-50%, -50%);
+    pointer-events: auto; cursor: pointer;
+    display: flex; align-items: center; gap: 4px;
+    padding: 2px 5px 2px 3px; border-radius: 99px;
+    background: rgba(15, 23, 42, 0.86);
+    border: 1.5px solid rgba(255,255,255,0.65);
+    color: #fff; font-size: 10px; font-weight: 800; white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.55);
+    transition: transform 0.12s, background 0.12s;
+  }
+  .pin3d:hover, .pin3d.active {
+    transform: translate(-50%, -50%) scale(1.16);
+    background: #1d4ed8; border-color: #fff; z-index: 30;
+  }
+  .pin3d.hidden-pin { border-style: dashed; background: rgba(15, 23, 42, 0.92); }
+  .pin-dot {
+    width: 17px; height: 17px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 9.2px; font-weight: 800; color: #fff;
+  }
+  .pin-txt { display: none; padding-right: 2px; }
+  .pin3d:hover .pin-txt, .pin3d.active .pin-txt, body.show-names .pin-txt { display: inline; }
+
+  .hint-bar {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 15;
+    background: rgba(15,23,42,0.82); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 99px;
+    padding: 5px 15px; font-size: 11px; color: #cbd5e1;
+    pointer-events: none; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="photo-overlay"><img id="photo-overlay-img" src="./assets/ref_center.png" alt="실사 참고 사진" /></div>
+<div id="pins-layer"></div>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="brand-badge">78 PARTS · 18 SENSORS</span>
+    <div>
+      <h1>현대 아반떼 MD · 1.6L Gamma GDI 포토리얼 360° 엔진룸 시뮬레이터</h1>
+      <p>실차 전 부품(#01~#52) + 비가시 내부(#53~#69) + 정밀 전장 센서(#70~#78) 완전체 3D 시뮬레이션</p>
+    </div>
+  </div>
+  <div class="cam-bar">
+    <button class="btn active" data-cam="photoCenter">실사 중앙뷰</button>
+    <button class="btn" data-cam="photoLeft">실사 좌측뷰</button>
+    <button class="btn" data-cam="photoRight">실사 우측뷰</button>
+    <button class="btn" data-cam="iso">3D 등각</button>
+    <button class="btn" data-cam="rear">후면(배기/O2)</button>
+    <button class="btn" data-cam="belt">벨트측면</button>
+    <button class="btn pink" data-cam="timing">타이밍 체인(투시)</button>
+    <button class="btn sensor-btn" data-cam="allSensors">센서 전체(18)</button>
+    <button class="btn export" id="btn-export-obj">AutoCAD .OBJ</button>
+  </div>
+</div>
+
+<div class="sidebar">
+  <div class="sb-head">
+    <input type="text" id="search-input" class="sb-search" placeholder="78개 부품·센서 검색 (OCV, 노킹, 맵, 산소, 수온, IBS)..." />
+    <div class="cat-chips" id="cat-chips"></div>
+  </div>
+  <div class="parts-list" id="parts-list"></div>
+</div>
+
+<div class="right-col">
+  <div class="card">
+    <h2>포토리얼 렌더링 &amp; 시뮬레이션 <span id="rpm-live" style="color:#38bdf8;">850 RPM</span></h2>
+    <div class="mode-grid">
+      <button class="btn active" data-mode="pbr">실사 포토리얼</button>
+      <button class="btn pink" data-mode="xray">X-Ray 투시</button>
+      <button class="btn" data-mode="cad">AutoCAD 와이어</button>
+      <button class="btn" id="btn-autorot">360° 자동회전</button>
+    </div>
+    <div class="light-grid">
+      <button class="btn active" data-light="daylight">주간 자연광</button>
+      <button class="btn" data-light="studio">스튜디오</button>
+      <button class="btn" data-light="garage">야간 정비등</button>
+    </div>
+    <div class="slider-row">
+      <div class="slider-lbl"><span>엔진 회전수 (1-3-4-2 실시간 구동)</span><span id="rpm-val">850 RPM</span></div>
+      <input type="range" id="rpm-slider" min="0" max="6500" step="50" value="850" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-lbl"><span>분해도 (Exploded View)</span><span id="exp-val">0%</span></div>
+      <input type="range" id="exp-slider" min="0" max="100" step="1" value="0" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-lbl"><span>원본 실사 사진 비교 오버레이</span><span id="ov-val">0%</span></div>
+      <input type="range" id="ov-slider" min="0" max="100" step="1" value="0" />
+    </div>
+    <div class="toggles">
+      <label><input type="checkbox" id="chk-chassis" checked /> 차체/방화벽</label>
+      <label><input type="checkbox" id="chk-bay" checked /> 주변 전장/냉각</label>
+      <label><input type="checkbox" id="chk-pins" checked /> 3D 번호 핀</label>
+      <label><input type="checkbox" id="chk-names" /> 이름 상시표시</label>
+      <label><input type="checkbox" id="chk-hidden" /> 비가시 부품 핀</label>
+      <label><input type="checkbox" id="chk-syncpin" checked /> 필터 핀 연동</label>
+    </div>
+  </div>
+
+  <div class="card" id="inspector">
+    <h2>선택 부품 상세 정보 <span id="insp-cat" style="font-size:10px;"></span></h2>
+    <div class="insp-title">
+      <span class="p-num" id="insp-num" style="background:#2563eb;">04</span>
+      <span class="insp-ko" id="insp-ko">배기 CVVT 오일 컨트롤 밸브 (OCV)</span>
+    </div>
+    <div class="insp-en" id="insp-en">Exhaust OCV Solenoid</div>
+    <div class="insp-meta">
+      <div class="k">참고 OEM</div><div class="v" id="insp-oem">24375-2B610</div>
+      <div class="k">분류/가시</div><div class="v" id="insp-vis">밸브 · 사진에서 직접 확인</div>
+      <div class="k">장착 위치</div><div class="v" id="insp-loc">로커 커버 좌상단 (오일 캡 왼쪽 위)</div>
+    </div>
+    <div class="insp-desc" id="insp-desc"></div>
+  </div>
+</div>
+
+<div class="hint-bar">좌클릭 드래그: 360° 회전 · 상단 '센서 전체(18)' 또는 좌측 '센서만 / 밸브만' 칩으로 모든 센서·밸브를 즉시 하이라이트</div>
+
+<script src="./lib/three.min.js"></script>
+<script src="./lib/OrbitControls.js"></script>
+<script src="./js/parts_data.js"></script>
+<script src="./js/textures.js"></script>
+<script src="./js/precision_parts.js"></script>
+<script src="./js/engine_builder.js"></script>
+<script>
+const CATS = window.G4FD_CATS;
+const PARTS = window.G4FD_PARTS;
+
+// Update dynamic counts on Sensor / Valve chips
+const sensorCount = PARTS.filter(p => p.isSensor).length;
+const valveCount  = PARTS.filter(p => p.isValve).length;
+CATS.ALL.name    = `전체 (${PARTS.length})`;
+CATS.SENSOR.name = `센서만 (${sensorCount})`;
+CATS.VALVE.name  = `밸브만 (${valveCount})`;
+
+// ============================================================
+// THREE.JS PHOTOREALISTIC RENDERER + CALIBRATED HDR ENVIRONMENT
+// ============================================================
+const wrap = document.getElementById('canvas-wrap');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x131b2c);
+scene.fog = new THREE.FogExp2(0x131b2c, 0.015);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0.15, 6.25, 6.55);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.physicallyCorrectLights = true;
+wrap.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 2.0;
+controls.maxDistance = 19;
+controls.target.set(0.15, 0.35, 0.35);
+
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.55);
+scene.add(hemiLight);
+
+const sunKey = new THREE.DirectionalLight(0xfffbeb, 2.4);
+sunKey.position.set(5.5, 11.5, 7.5);
+sunKey.castShadow = true;
+sunKey.shadow.mapSize.set(2048, 2048);
+sunKey.shadow.camera.near = 1;
+sunKey.shadow.camera.far = 30;
+const sd = 8.0;
+sunKey.shadow.camera.left = -sd; sunKey.shadow.camera.right = sd;
+sunKey.shadow.camera.top = sd; sunKey.shadow.camera.bottom = -sd;
+sunKey.shadow.bias = -0.0004;
+scene.add(sunKey);
+
+const skyFill = new THREE.DirectionalLight(0x93c5fd, 0.95);
+skyFill.position.set(-8.5, 4.5, 1.5);
+scene.add(skyFill);
+
+const underBounce = new THREE.DirectionalLight(0xfef3c7, 0.45);
+underBounce.position.set(2.0, -4.0, 6.0);
+scene.add(underBounce);
+
+let currentEnvTex = null;
+function applyLighting(mode) {
+  if (currentEnvTex) currentEnvTex.dispose();
+  currentEnvTex = window.G4FDTextures.buildStudioEnvironment(renderer, mode);
+  scene.environment = currentEnvTex;
+  if (mode === 'daylight') {
+    scene.background = new THREE.Color(0x131b2c);
+    scene.fog.color.setHex(0x131b2c);
+    sunKey.intensity = 2.4; sunKey.color.setHex(0xfffbeb);
+    hemiLight.intensity = 0.55; skyFill.intensity = 0.65;
+    renderer.toneMappingExposure = 1.02;
+  } else if (mode === 'studio') {
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog.color.setHex(0x0b1120);
+    sunKey.intensity = 2.2; sunKey.color.setHex(0xffffff);
+    hemiLight.intensity = 0.48; skyFill.intensity = 0.95;
+    renderer.toneMappingExposure = 1.00;
+  } else {
+    scene.background = new THREE.Color(0x050811);
+    scene.fog.color.setHex(0x050811);
+    sunKey.intensity = 2.0; sunKey.color.setHex(0x38bdf8);
+    hemiLight.intensity = 0.35; skyFill.intensity = 0.85;
+    renderer.toneMappingExposure = 0.98;
+  }
+}
+applyLighting('daylight');
+
+const grid = new THREE.GridHelper(26, 52, 0x1e3a8a, 0x1e293b);
+grid.position.y = -2.1;
+scene.add(grid);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(34, 34), new THREE.ShadowMaterial({ opacity: 0.42 }));
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -2.09;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const ENG = window.buildG4FDEngineScene(scene, PARTS);
+
+// ============================================================
+// INTERACTIVE FILTERING, 3D PINS, INSPECTOR, MODES & OBJ EXPORT
+// ============================================================
+let selectedId = 4;
+let currentCat = 'ALL';
+let currentMode = 'pbr';
+let rpm = 850;
+let explodeAmt = 0;
+let autoRotate = false;
+let filteredIdSet = new Set(PARTS.map(p => p.id));
+
+const pinsLayer = document.getElementById('pins-layer');
+const pinEls = {};
+PARTS.forEach(p => {
+  const el = document.createElement('div');
+  el.className = 'pin3d' + (p.hidden ? ' hidden-pin' : '');
+  const col = p.isSensor ? '#10b981' : (p.isValve ? '#f43f5e' : CATS[p.cat].color);
+  el.style.borderColor = col;
+  el.innerHTML = `<span class="pin-dot" style="background:${col};">${String(p.id).padStart(2,'0')}</span><span class="pin-txt">${p.ko}</span>`;
+  el.addEventListener('click', (e) => { e.stopPropagation(); selectPart(p.id, true); });
+  pinsLayer.appendChild(el);
+  pinEls[p.id] = el;
+});
+
+const chipsWrap = document.getElementById('cat-chips');
+Object.entries(CATS).forEach(([k, v]) => {
+  const c = document.createElement('span');
+  c.className = 'chip' + (k === 'ALL' ? ' active' : '') + (k === 'SENSOR' ? ' sensor-chip' : '') + (k === 'VALVE' ? ' valve-chip' : '');
+  c.dataset.cat = k;
+  c.textContent = v.name;
+  c.addEventListener('click', () => setCategoryFilter(k));
+  chipsWrap.appendChild(c);
+});
+
+function setCategoryFilter(catKey) {
+  currentCat = catKey;
+  document.querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x.dataset.cat === catKey));
+  if (catKey === 'SENSOR' || catKey === 'H') {
+    document.getElementById('chk-hidden').checked = true;
+  }
+  renderList();
+}
+
+const listEl = document.getElementById('parts-list');
+const searchInput = document.getElementById('search-input');
+searchInput.addEventListener('input', renderList);
+
+function matchesFilter(p, q) {
+  if (currentCat === 'SENSOR' && !p.isSensor) return false;
+  else if (currentCat === 'VALVE' && !p.isValve) return false;
+  else if (currentCat !== 'ALL' && currentCat !== 'SENSOR' && currentCat !== 'VALVE' && p.cat !== currentCat) return false;
+  if (q && !(p.ko.toLowerCase().includes(q) || p.en.toLowerCase().includes(q) || String(p.id).includes(q) || p.oem.toLowerCase().includes(q))) return false;
+  return true;
+}
+
+function renderList() {
+  const q = searchInput.value.trim().toLowerCase();
+  listEl.innerHTML = '';
+  filteredIdSet = new Set();
+  PARTS.filter(p => matchesFilter(p, q)).forEach(p => {
+    filteredIdSet.add(p.id);
+    const col = CATS[p.cat].color;
+    const tag = p.isSensor ? '<span class="mini-tag s">센서</span>' : (p.isValve ? '<span class="mini-tag v">밸브</span>' : '');
+    const row = document.createElement('div');
+    row.className = 'part-row' + (p.id === selectedId ? ' selected' : '');
+    row.innerHTML = `
+      <span class="p-num ${p.hidden ? 'hidden-p' : ''}" style="background:${col}; border-color:${col}; color:${p.hidden ? col : '#fff'}">${String(p.id).padStart(2,'0')}</span>
+      <div class="p-info"><div class="p-ko">${p.ko}</div><div class="p-en">${p.en}</div></div>
+      ${tag}
+    `;
+    row.addEventListener('click', () => selectPart(p.id, true));
+    listEl.appendChild(row);
+  });
+}
+
+let camTween = null;
+function flyCamera(pos, target) {
+  camTween = {
+    startPos: camera.position.clone(), endPos: new THREE.Vector3(...pos),
+    startTgt: controls.target.clone(), endTgt: new THREE.Vector3(...target), t: 0
+  };
+}
+
+function getPartWorldPos(p) {
+  const g = ENG.partGroups[p.id];
+  const v = new THREE.Vector3(...p.pos);
+  if (g) v.add(g.position);
+  return v;
+}
+
+function selectPart(id, focusCam = false) {
+  selectedId = id;
+  const p = PARTS.find(x => x.id === id);
+  if (!p) return;
+  const col = CATS[p.cat].color;
+  document.getElementById('insp-num').textContent = String(p.id).padStart(2, '0');
+  document.getElementById('insp-num').style.background = col;
+  document.getElementById('insp-cat').textContent = (p.isSensor ? '센서 · ' : (p.isValve ? '밸브 · ' : '')) + CATS[p.cat].name;
+  document.getElementById('insp-cat').style.color = p.isSensor ? '#34d399' : (p.isValve ? '#fb7185' : col);
+  document.getElementById('insp-ko').textContent = p.ko;
+  document.getElementById('insp-en').textContent = p.en;
+  document.getElementById('insp-oem').textContent = p.oem;
+  document.getElementById('insp-vis').textContent = p.hidden ? '가려진/내부 부품 (X-Ray 자동 활성)' : '실차 사진에서 직접 확인';
+  document.getElementById('insp-loc').textContent = p.loc;
+  document.getElementById('insp-desc').textContent = p.desc;
+
+  Object.entries(pinEls).forEach(([k, el]) => el.classList.toggle('active', Number(k) === id));
+  renderList();
+
+  ENG.allMeshes.forEach(m => {
+    const arr = Array.isArray(m.material) ? m.material : [m.material];
+    arr.forEach(mt => {
+      if (!mt.emissive) return;
+      if (m.userData.partId === id) {
+        mt.emissive.setHex(p.isSensor ? 0x10b981 : 0x2563eb);
+        mt.emissiveIntensity = 0.32;
+      } else {
+        mt.emissive.copy(m.userData.origEmissive);
+        mt.emissiveIntensity = m.userData.origEmissiveInt;
+      }
+    });
+  });
+
+  if (p.hidden) {
+    document.getElementById('chk-hidden').checked = true;
+    if (currentMode === 'pbr') setMode('xray');
+  }
+
+  if (focusCam) {
+    const wp = getPartWorldPos(p);
+    const offset = wp.clone().normalize().multiplyScalar(3.2);
+    if (offset.length() < 1.6) offset.set(1.5, 1.5, 2.9);
+    flyCamera([wp.x + offset.x, wp.y + Math.max(1.2, offset.y + 0.8), wp.z + offset.z], [wp.x, wp.y, wp.z]);
+  }
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  ENG.allMeshes.forEach(m => {
+    const arr = Array.isArray(m.material) ? m.material : [m.material];
+    arr.forEach(mt => { mt.wireframe = (mode === 'cad'); });
+  });
+  ENG.shellMeshes.forEach(m => {
+    const arr = Array.isArray(m.material) ? m.material : [m.material];
+    arr.forEach(mt => {
+      if (mode === 'xray') {
+        mt.transparent = true; mt.opacity = 0.20; mt.depthWrite = false;
+      } else {
+        mt.transparent = m.userData.origTransparent; mt.opacity = m.userData.origOpacity; mt.depthWrite = true;
+      }
+    });
+  });
+  if (mode === 'xray') document.getElementById('chk-hidden').checked = true;
+}
+
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.querySelectorAll('[data-light]').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('[data-light]').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    applyLighting(b.dataset.light);
+  });
+});
+
+const CAM_PRESETS = {
+  photoCenter: { pos: [0.15, 6.25, 6.55],  tgt: [0.15, 0.35, 0.35], ref: './assets/ref_center.png', mode: 'pbr', cat: 'ALL' },
+  photoLeft:   { pos: [-4.1, 4.45, 5.25],  tgt: [-1.1, 0.35, 0.35], ref: './assets/ref_left.png',   mode: 'pbr' },
+  photoRight:  { pos: [4.25, 4.45, 5.10],  tgt: [1.55, 0.40, 0.40], ref: './assets/ref_right.png',  mode: 'pbr' },
+  iso:         { pos: [5.5, 4.2, 6.6],     tgt: [0.2, 0.30, 0.20] },
+  rear:        { pos: [0.5, 2.2, -6.4],    tgt: [0.1, 0.1, -0.8],   hideChassis: true },
+  belt:        { pos: [-7.8, 0.5, 0.45],   tgt: [-1.5, 0.1, 0.3],   hideChassis: true },
+  timing:      { pos: [-4.95, 0.35, 0.22], tgt: [-1.84, 0.22, 0.0], mode: 'pbr', hideChassis: true, hideBay: true, cutawayTiming: true },
+  allSensors:  { pos: [5.8, 4.6, 6.8],     tgt: [0.5, 0.25, 0.35],  mode: 'xray', cat: 'SENSOR', showNames: true }
+};
+
+const ovImg = document.getElementById('photo-overlay-img');
+const ovWrap = document.getElementById('photo-overlay');
+const TIMING_CUTAWAY_IDS = [8, 9, 27, 28, 38, 50, 51, 52];
+
+function activateCamPreset(key) {
+  document.querySelectorAll('[data-cam]').forEach(x => x.classList.toggle('active', x.dataset.cam === key));
+  const c = CAM_PRESETS[key];
+  if (!c) return;
+  if (c.ref) ovImg.src = c.ref;
+  if (c.mode) setMode(c.mode);
+  if (c.cat) setCategoryFilter(c.cat);
+  // Restore or cutaway timing-side cover & accessories for unobstructed Timing Chain close-up!
+  TIMING_CUTAWAY_IDS.forEach(id => {
+    if (ENG.partGroups[id]) ENG.partGroups[id].visible = !c.cutawayTiming;
+  });
+  if (c.cutawayTiming) {
+    document.getElementById('chk-hidden').checked = true;
+    selectPart(63, false);
+  }
+  if (c.showNames !== undefined) {
+    document.getElementById('chk-names').checked = c.showNames;
+    document.body.classList.toggle('show-names', c.showNames);
+  }
+  if (c.hideChassis) {
+    document.getElementById('chk-chassis').checked = false;
+    ENG.chassisGroup.visible = false;
+  } else if (key.startsWith('photo') || key === 'iso' || key === 'allSensors') {
+    document.getElementById('chk-chassis').checked = true;
+    ENG.chassisGroup.visible = true;
+    document.getElementById('chk-bay').checked = true;
+    ENG.bayGroup.visible = true;
+    if (key.startsWith('photo')) {
+      document.getElementById('chk-names').checked = false;
+      document.body.classList.remove('show-names');
+    }
+  }
+  if (c.hideBay) {
+    document.getElementById('chk-bay').checked = false;
+    ENG.bayGroup.visible = false;
+  }
+  flyCamera(c.pos, c.tgt);
+}
+
+document.querySelectorAll('[data-cam]').forEach(b => {
+  b.addEventListener('click', () => activateCamPreset(b.dataset.cam));
+});
+
+document.getElementById('rpm-slider').addEventListener('input', e => {
+  rpm = Number(e.target.value);
+  document.getElementById('rpm-val').textContent = rpm + ' RPM';
+  document.getElementById('rpm-live').textContent = rpm + ' RPM';
+});
+document.getElementById('exp-slider').addEventListener('input', e => {
+  explodeAmt = Number(e.target.value) / 100;
+  document.getElementById('exp-val').textContent = e.target.value + '%';
+  Object.values(ENG.partGroups).forEach(g => {
+    g.position.copy(g.userData.explodeVec).multiplyScalar(explodeAmt);
+  });
+});
+document.getElementById('ov-slider').addEventListener('input', e => {
+  const v = Number(e.target.value);
+  document.getElementById('ov-val').textContent = v + '%';
+  ovWrap.style.opacity = (v / 100).toFixed(2);
+});
+document.getElementById('btn-autorot').addEventListener('click', e => {
+  autoRotate = !autoRotate;
+  e.target.classList.toggle('active', autoRotate);
+  controls.autoRotate = autoRotate;
+  controls.autoRotateSpeed = 1.4;
+});
+document.getElementById('chk-chassis').addEventListener('change', e => { ENG.chassisGroup.visible = e.target.checked; });
+document.getElementById('chk-bay').addEventListener('change', e => { ENG.bayGroup.visible = e.target.checked; });
+document.getElementById('chk-pins').addEventListener('change', e => { pinsLayer.style.display = e.target.checked ? 'block' : 'none'; });
+document.getElementById('chk-names').addEventListener('change', e => { document.body.classList.toggle('show-names', e.target.checked); });
+
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', e => { downPos = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(ENG.allMeshes, false);
+  for (const h of hits) {
+    if (h.object.visible && h.object.userData.partId !== undefined) {
+      selectPart(h.object.userData.partId, false);
+      break;
+    }
+  }
+});
+
+// AutoCAD Wavefront .OBJ Exporter
+document.getElementById('btn-export-obj').addEventListener('click', () => {
+  let out = '# Hyundai Avante MD 1.6L Gamma GDI (G4FD) Complete 78-Part 3D CAD Export\n';
+  let vOffset = 1;
+  const v = new THREE.Vector3();
+  ENG.root.updateMatrixWorld(true);
+  ENG.allMeshes.forEach((m, idx) => {
+    if (!m.visible) return;
+    const posAttr = m.geometry.attributes.position;
+    if (!posAttr) return;
+    out += `o Part_${m.userData.partId || 0}_Mesh_${idx}\n`;
+    for (let i = 0; i < posAttr.count; i++) {
+      v.fromBufferAttribute(posAttr, i).applyMatrix4(m.matrixWorld);
+      out += `v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}\n`;
+    }
+    const index = m.geometry.index;
+    if (index) {
+      for (let i = 0; i < index.count; i += 3) {
+        out += `f ${index.getX(i)+vOffset} ${index.getX(i+1)+vOffset} ${index.getX(i+2)+vOffset}\n`;
+      }
+    } else {
+      for (let i = 0; i < posAttr.count; i += 3) {
+        out += `f ${i+vOffset} ${i+1+vOffset} ${i+2+vOffset}\n`;
+      }
+    }
+    vOffset += posAttr.count;
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([out], { type: 'text/plain' }));
+  a.download = 'Hyundai_G4FD_16GDI_78Parts_Complete.obj';
+  a.click();
+});
+
+const BAY_ONLY_IDS = new Set([29, 30, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 68, 70, 71, 73, 76]);
+const CHASSIS_ONLY_IDS = new Set([31, 32, 72, 74]);
+
+let crankAngle = 0;
+const clock = new THREE.Clock();
+const tmpProj = new THREE.Vector3();
+const firingAngles = [0, 3 * Math.PI, Math.PI, 2 * Math.PI];
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (camTween) {
+    camTween.t = Math.min(1, camTween.t + dt * 2.2);
+    const k = 1 - Math.pow(1 - camTween.t, 3);
+    camera.position.lerpVectors(camTween.startPos, camTween.endPos, k);
+    controls.target.lerpVectors(camTween.startTgt, camTween.endTgt, k);
+    if (camTween.t >= 1) camTween = null;
+  }
+
+  if (rpm > 0) {
+    const omega = (rpm / 600) * 3.8;
+    crankAngle = (crankAngle + omega * dt) % (Math.PI * 4);
+    ENG.crankGroup.rotation.x = crankAngle;
+    ENG.crankSprocket.rotation.x = crankAngle;
+    ENG.camIntake.rotation.x = crankAngle * 0.5;
+    ENG.camExhaust.rotation.x = crankAngle * 0.5;
+    ENG.phaserIn.rotation.x = crankAngle * 0.5;
+    ENG.phaserEx.rotation.x = crankAngle * 0.5;
+    // Advance 72 articulated timing chain links synchronized with crank sprocket pitch
+    ENG.updateTimingChain((crankAngle / (Math.PI * 2)) * 0.17);
+    // Reciprocate GDI HPFP plunger 3 strokes per camshaft revolution (driven by 3-lobe exhaust cam!)
+    ENG.hpfpPlunger.position.y = 1.37 + 0.042 * (0.5 + 0.5 * Math.cos(crankAngle * 1.5));
+    ENG.fanHub.rotation.z -= omega * dt * 0.9;
+    ENG.rotatingPulleys.forEach(p => { p.mesh.rotation.x = crankAngle * p.ratio; });
+
+    const R = 0.28, L = 0.82;
+    for (let i = 0; i < 4; i++) {
+      const a = crankAngle + ENG.crankPhase[i];
+      const pinY = Math.cos(a) * R;
+      const pinZ = Math.sin(a) * R;
+      const pistY = -0.92 + pinY + Math.sqrt(L * L - pinZ * pinZ);
+      ENG.pistons[i].position.y = pistY;
+      ENG.conrods[i].position.y = (-0.92 + pinY + pistY) * 0.5;
+      ENG.conrods[i].position.z = pinZ * 0.5;
+      ENG.conrods[i].rotation.x = Math.atan2(pinZ, pistY - (-0.92 + pinY));
+
+      const diff = Math.abs(((crankAngle - firingAngles[i] + Math.PI * 4) % (Math.PI * 4)));
+      ENG.sparkFlashes[i].material.opacity = diff < 0.35 ? (1 - diff / 0.35) * 0.95 : 0;
+    }
+  }
+  // Dynamic brass throttle butterfly angle responding smoothly to RPM throttle slider
+  ENG.throttleButterfly.rotation.z = 0.08 + (rpm / 6500) * 1.44;
+
+  controls.update();
+  renderer.render(scene, camera);
+
+  const w = window.innerWidth, h = window.innerHeight;
+  const showHiddenPins = document.getElementById('chk-hidden').checked;
+  const syncFilter = document.getElementById('chk-syncpin').checked;
+
+  PARTS.forEach(p => {
+    const el = pinEls[p.id];
+    if (ENG.partGroups[p.id] && !ENG.partGroups[p.id].visible) { el.style.display = 'none'; return; }
+    if (BAY_ONLY_IDS.has(p.id) && !ENG.bayGroup.visible) { el.style.display = 'none'; return; }
+    if (CHASSIS_ONLY_IDS.has(p.id) && !ENG.chassisGroup.visible) { el.style.display = 'none'; return; }
+    if (syncFilter && !filteredIdSet.has(p.id) && p.id !== selectedId) { el.style.display = 'none'; return; }
+    if (p.hidden && !showHiddenPins && currentCat !== 'SENSOR' && currentCat !== 'H' && p.id !== selectedId) {
+      el.style.display = 'none'; return;
+    }
+    tmpProj.copy(getPartWorldPos(p)).project(camera);
+    if (tmpProj.z > 1.0) {
+      el.style.display = 'none';
+    } else {
+      el.style.display = 'flex';
+      el.style.left = ((tmpProj.x * 0.5 + 0.5) * w) + 'px';
+      el.style.top  = ((-tmpProj.y * 0.5 + 0.5) * h) + 'px';
+    }
+  });
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+renderList();
+selectPart(4, false);
+const initView = new URLSearchParams(window.location.search).get('view');
+if (initView && CAM_PRESETS[initView]) {
+  activateCamPreset(initView);
+  const c = CAM_PRESETS[initView];
+  camera.position.set(...c.pos);
+  controls.target.set(...c.tgt);
+  camTween = null;
+}
+animate();
+</script>
+</body>
+</html>
